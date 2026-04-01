@@ -11,10 +11,10 @@ export interface BrandConfig {
 const BRAND_CONFIG_KEY = 'dice_brand_config';
 
 const DEFAULT_BRAND: BrandConfig = {
-    name: 'Dice',
-    tagline: 'Boardgame & Kitchen',
-    primaryColor: '#006B3F',
-    logoUrl: '/dice-logo.png' // Using the provided PNG file
+    name: 'Baji Pamai',
+    tagline: 'Baji Pamai',
+    primaryColor: '#C0272D',
+    logoUrl: '/baji pamai.png' // Using the provided PNG file
 };
 
 // Get current brand configuration
@@ -24,10 +24,10 @@ export const getBrandConfig = (): BrandConfig => {
         if (stored) {
             const config = JSON.parse(stored);
             // Force update to the new local PNG logo if the old path or data URI is present
-            if ((config.logoUrl && !config.logoUrl.startsWith('/dice-logo.png')) || config.tagline !== 'Boardgame & Kitchen') {
-                config.logoUrl = '/dice-logo.png';
-                config.tagline = 'Boardgame & Kitchen';
-                config.primaryColor = '#006B3F';
+            if ((config.logoUrl && !config.logoUrl.startsWith('/baji pamai.png')) || config.tagline !== 'Baji Pamai') {
+                config.logoUrl = '/baji pamai.png';
+                config.tagline = 'Baji Pamai';
+                config.primaryColor = '#C0272D';
                 localStorage.setItem(BRAND_CONFIG_KEY, JSON.stringify(config));
             }
             return config;

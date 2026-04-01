@@ -10,7 +10,7 @@ const ADMIN_LOGS_KEY = 'dice_admin_history_v4';
 const SYNC_CHANNEL = new BroadcastChannel('dice_global_sync');
 
 // --- STATIC CONFIGURATION ---
-const STATIC_API_URL = 'https://script.google.com/macros/s/AKfycbwJUABZ9PsGEv91FjlB33kOAsYsMm6oz77isOwtvw2JQQNSpvtwkBdby2EzyZgB7qcmVg/exec';
+const STATIC_API_URL = 'https://script.google.com/macros/s/AKfycbzeOlXUEO-kF3Jy8rK0MY8fu_2Q73wO0ZrTxJ-XYVQZM_pk5XHkVaqO6h1PTji7aAhYrA/exec';
 
 export const setApiUrl = (url: string) => {
   console.warn("API URL is static and cannot be changed via client.");

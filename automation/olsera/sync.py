@@ -34,9 +34,19 @@ def collect(page, store):
     page.goto(URL, wait_until="domcontentloaded")
     page.get_by_role("heading", name="Rincian Penjualan", exact=True).wait_for(timeout=45000)
     # Guard the tenant and payment filter before reading any customer-linked fields.
-    visible_inputs = page.locator("input:visible").evaluate_all("(xs) => xs.map(x => x.value.trim())")
-    if store not in visible_inputs or "Telah Bayar" not in visible_inputs:
-        raise RuntimeError("Store or payment filter mismatch. Check the merchant browser.")
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+    # A collapsed sidebar can hide the selected store control. Match only
+    # current control values, never dropdown options or arbitrary page text.
+    for expected, label in [(store, "toko"), ("Telah Bayar", "filter pembayaran")]:
+        try:
+            page.wait_for_function("""expected => {
+                const norm = text => text.trim().replace(/\\s+/g, ' ').toLowerCase();
+                return [...document.querySelectorAll('input, select')].some(el =>
+                    [el.value, el.selectedOptions?.[0]?.textContent].some(v =>
+                        typeof v === 'string' && norm(v) === norm(expected)));
+            }""", arg=expected, timeout=20000)
+        except BrowserTimeout:
+            raise RuntimeError(f"Pilih {label} '{expected}' di dashboard Olsera, lalu ulangi.") from None
     table = page.locator("table").filter(has=page.get_by_role("columnheader", name="No. Pesanan", exact=True))
     table.wait_for()
     labels = [x.strip() for x in table.locator("th").all_inner_texts()]
@@ -56,6 +66,10 @@ def collect(page, store):
             item = record(store, [row["cells"][i] for i in indices], row["href"])
             results[item[0]] = item
         nxt = page.locator("button.btn-next:visible")
+        if nxt.count() != 1:
+            nearby = table.locator("xpath=ancestor::*[.//button[contains(@class, 'btn-next')]][1]").locator("button.btn-next:visible")
+            if nearby.count() == 1:
+                nxt = nearby
         if nxt.count() != 1:
             raise RuntimeError("Cannot verify pagination")
         if nxt.is_disabled():
@@ -117,7 +131,7 @@ def main():
                         handlers=[logging.StreamHandler(), RotatingFileHandler(STATE / "sync.log", maxBytes=500000, backupCount=2)])
     with sync_playwright() as pw:
         browser = pw.chromium.launch_persistent_context(STATE / "browser", headless=not args.login,
-                                                        timezone_id="Asia/Jakarta", accept_downloads=False)
+                                                        viewport={"width": 1600, "height": 1000}, timezone_id="Asia/Jakarta", accept_downloads=False)
         page = browser.pages[0] if browser.pages else browser.new_page()
         if args.login:
             page.goto(URL)
@@ -128,13 +142,19 @@ def main():
         with sqlite3.connect(STATE / "orders.sqlite3") as db:
             while True:
                 try:
+                    stage = "laporan Olsera"
                     records = collect(page, store)
+                    stage = "penyimpanan lokal"
                     persist(db, records)
                     if os.environ.get("LOYALINK_SHEET_ID"):
+                        stage = "Google Sheets"
                         publish(db, os.environ["LOYALINK_SHEET_ID"])
                     logging.info("Sync completed: %d report rows", len(records))
                 except Exception as exc:
-                    logging.error("Sync failed (%s). Check browser login, report layout and destination access.", type(exc).__name__)
+                    detail = str(exc).splitlines()[0][:220] if isinstance(exc, (RuntimeError, ValueError, sqlite3.Error)) else type(exc).__name__
+                    if stage == "Google Sheets" and isinstance(exc, PermissionError):
+                        detail = "Akses ditolak. Pastikan service account memiliki akses Editor ke Sheet Jners."
+                    logging.error("Gagal pada tahap %s: %s", stage, detail)
                     if args.once:
                         raise SystemExit(1)
                 if args.once:
